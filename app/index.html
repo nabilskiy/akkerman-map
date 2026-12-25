@@ -2,7 +2,7 @@
 <html lang="uk">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Аккерман — ізометрична карта (OSM)</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"></script>
     <script src="horse_tram.js?v=life1"></script>
@@ -23,6 +23,9 @@
       body {
         margin: 0;
         height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
         background: var(--bg);
         color: var(--fg);
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -35,6 +38,8 @@
         border-radius: 4px;
         background: rgba(15, 26, 41, 0.92);
         cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
       }
       button.active {
         border-color: var(--amber);
@@ -214,8 +219,67 @@
         pointer-events: auto;
       }
       @media (max-width: 720px) {
+        button {
+          min-height: 44px;
+          font-size: 14px;
+          padding: 10px 12px;
+        }
+        #menu-toggle {
+          top: calc(12px + env(safe-area-inset-top));
+          right: calc(12px + env(safe-area-inset-right));
+          min-width: 88px;
+        }
+        #map-menu {
+          top: auto;
+          right: 0;
+          left: 0;
+          bottom: 0;
+          width: 100%;
+          max-height: min(78dvh, calc(100dvh - 56px));
+          padding: 10px 14px calc(16px + env(safe-area-inset-bottom));
+          border-radius: 16px 16px 0 0;
+        }
+        #map-menu::before {
+          content: "";
+          display: block;
+          width: 42px;
+          height: 4px;
+          margin: 2px auto 10px;
+          border-radius: 999px;
+          background: #4a5c74;
+        }
+        .menu-head {
+          margin-bottom: 8px;
+        }
+        #menu-close {
+          width: 44px;
+          height: 44px;
+        }
         .menu-grid.three {
           grid-template-columns: 1fr 1fr;
+        }
+        label.opacity input {
+          width: min(180px, 52vw);
+          height: 28px;
+        }
+        #place-card {
+          left: calc(10px + env(safe-area-inset-left));
+          right: calc(10px + env(safe-area-inset-right));
+          bottom: calc(54px + env(safe-area-inset-bottom));
+          width: auto;
+        }
+        #place-card button {
+          width: 44px;
+          height: 44px;
+          top: 6px;
+          right: 6px;
+        }
+        #place-card h2 {
+          padding-right: 40px;
+        }
+        footer {
+          left: calc(10px + env(safe-area-inset-left));
+          bottom: calc(10px + env(safe-area-inset-bottom));
         }
       }
     </style>
@@ -321,10 +385,44 @@
       const menuToggle = document.getElementById("menu-toggle");
       const menuClose = document.getElementById("menu-close");
 
+      function isPhoneLayout() {
+        return window.matchMedia("(max-width: 720px)").matches;
+      }
+
       function setMenuOpen(open) {
         mapMenu.classList.toggle("collapsed", !open);
         menuToggle.hidden = open;
         menuToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+
+      function closeMenuOnPhone() {
+        if (isPhoneLayout()) setMenuOpen(false);
+      }
+
+      function phoneCoverZoom() {
+        const item = viewer.world.getItemAt(0);
+        if (!item) return 1;
+        const container = viewer.viewport.getContainerSize();
+        const image = item.getContentSize();
+        if (!container.x || !container.y || !image.x || !image.y) return 1;
+        const imageHeight = image.y / image.x;
+        const viewHeightAtZoom1 = container.y / container.x;
+        return Math.max(1, viewHeightAtZoom1 / imageHeight);
+      }
+
+      function applyPhoneFill(force) {
+        if (!viewer.viewport || !viewer.world.getItemCount()) return;
+        if (!isPhoneLayout()) {
+          viewer.viewport.minZoomLevel = 0.4;
+          return;
+        }
+        const zoom = phoneCoverZoom();
+        viewer.viewport.minZoomLevel = zoom;
+        if (force || viewer.viewport.getZoom(true) < zoom) {
+          viewer.viewport.goHome(true);
+          viewer.viewport.zoomTo(zoom, null, true);
+          viewer.viewport.applyConstraints(true);
+        }
       }
 
       menuToggle.addEventListener("click", function () {
@@ -333,7 +431,10 @@
       menuClose.addEventListener("click", function () {
         setMenuOpen(false);
       });
-      setMenuOpen(true);
+      setMenuOpen(!isPhoneLayout());
+      window.matchMedia("(max-width: 720px)").addEventListener("change", function (event) {
+        setMenuOpen(!event.matches);
+      });
 
       let mode = "iso";
       let epoch = "modern";
@@ -480,27 +581,40 @@
           viewer.viewport.zoomTo(pendingView.zoom, null, true);
           viewer.viewport.panTo(pendingView.center, true);
           pendingView = null;
+          applyPhoneFill(false);
+        } else {
+          applyPhoneFill(true);
         }
         addOverlay();
       });
 
+      window.addEventListener("resize", function () {
+        applyPhoneFill(false);
+      });
+
       modeIso.addEventListener("click", function () {
         openMode("iso");
+        closeMenuOnPhone();
       });
       modeTop.addEventListener("click", function () {
         openMode("top");
+        closeMenuOnPhone();
       });
       epochModern.addEventListener("click", function () {
         openEpoch("modern");
+        closeMenuOnPhone();
       });
       epochOttoman.addEventListener("click", function () {
         openEpoch("ottoman");
+        closeMenuOnPhone();
       });
       seasonSummer.addEventListener("click", function () {
         openSeason("summer");
+        closeMenuOnPhone();
       });
       seasonWinter.addEventListener("click", function () {
         openSeason("winter");
+        closeMenuOnPhone();
       });
       toggleGenplan.addEventListener("click", function () {
         overlayKind = overlayKind === "genplan" ? null : "genplan";
@@ -564,6 +678,9 @@
       });
 
       viewer.addHandler("canvas-click", function (event) {
+        if (isPhoneLayout() && !mapMenu.classList.contains("collapsed")) {
+          setMenuOpen(false);
+        }
         if (!event.quick || epoch !== "modern") {
           hidePlaceCard();
           return;

@@ -1,0 +1,12 @@
+{
+  "scan": "docs/maps_1700/Топографічна_карта_Аккерману_(1793).jpg",
+  "note": "Kauffer draws the fortress schematically, so the similarity fit uses the citadel and the two surviving churches in the south-east quarter. The earlier church picks sat on the port buildings and shifted the town.",
+  "points": [
+    {"name": "citadel", "scan_xy": [3368, 512], "lon": 30.350055, "lat": 46.201718, "fit": true},
+    {"name": "greek_church", "scan_xy": [3792, 1608], "lon": 30.355909, "lat": 46.199081, "fit": true},
+    {"name": "armenian_church", "scan_xy": [3768, 1748], "lon": 30.355574, "lat": 46.198056, "fit": true},
+    {"name": "kiliya_gate", "scan_xy": [3392, 1112], "lon": 30.350706, "lat": 46.200505, "fit": false},
+    {"name": "southeast_corner", "scan_xy": [3396, 1126], "lon": 30.350527, "lat": 46.199083, "fit": false},
+    {"name": "pushkin_tower", "scan_xy": [3268, 748], "lon": 30.347255, "lat": 46.200206, "fit": false}
+  ]
+}

@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS
+.DS_Store
+
+# Local OSM dump, rebuilt by tools/fetch_osm.py
+output/osm.json
+
+# Debug and preview renders
+output/_dbg*
+output/_preview.png
+output/_prev_*.png

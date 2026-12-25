@@ -1,0 +1,14 @@
+{
+  "crs": "kauffer-1793-sheet",
+  "width": 4640,
+  "height": 2370,
+  "px_per_m": 1.93429,
+  "crop": [
+    80,
+    30,
+    4720,
+    2400
+  ],
+  "north_up": true,
+  "epoch": "1770-1793"
+}

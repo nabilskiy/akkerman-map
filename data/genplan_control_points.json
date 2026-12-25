@@ -1,0 +1,10 @@
+{
+  "scan": "docs/Маршрут_Аккерманського_трамвая.jpg",
+  "note": "Scan pixels matched to OSM landmarks spread across the sheet: start, Izmailska, citadel, and the south-east street corner.",
+  "points": [
+    {"name": "start", "scan_xy": [90, 493], "lon": 30.3288528, "lat": 46.1866489},
+    {"name": "izmail_mid", "scan_xy": [300, 355], "lon": 30.3379806, "lat": 46.1918257},
+    {"name": "citadel", "scan_xy": [626, 106], "lon": 30.350044, "lat": 46.201714},
+    {"name": "loop_southeast", "scan_xy": [798, 304], "lon": 30.359474, "lat": 46.195932}
+  ]
+}

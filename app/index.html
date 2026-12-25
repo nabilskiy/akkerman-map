@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Аккерман — ізометрична карта (OSM)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"></script>
+    <script src="horse_tram.js?v=life1"></script>
+    <script src="street_life.js?v=life3"></script>
+        <script src="labels.js?v=facades1"></script>
+    <script src="scene_life.js?v=scene2"></script>
+    <style>
+      :root {
+        --bg: #0f1a29;
+        --fg: #e8e2d4;
+        --muted: #8a9ab0;
+        --amber: #e8a020;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      button {
+        font-size: 12px;
+        padding: 8px 10px;
+        border: 1px solid #3a4a60;
+        color: var(--fg);
+        border-radius: 4px;
+        background: rgba(15, 26, 41, 0.92);
+        cursor: pointer;
+      }
+      button.active {
+        border-color: var(--amber);
+        background: #c98412;
+        color: #1a1206;
+        font-weight: 650;
+      }
+      #menu-toggle {
+        position: fixed;
+        top: 14px;
+        right: 14px;
+        z-index: 14;
+        min-width: 72px;
+      }
+      #map-menu {
+        position: fixed;
+        top: 14px;
+        right: 14px;
+        z-index: 13;
+        width: min(292px, calc(100vw - 28px));
+        max-height: calc(100vh - 28px);
+        overflow: auto;
+        padding: 12px;
+        border: 1px solid #3a4a60;
+        border-radius: 8px;
+        background: rgba(12, 22, 36, 0.96);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      }
+      #map-menu.collapsed {
+        display: none;
+      }
+      .menu-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+      }
+      .sub {
+        margin-top: 3px;
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.35;
+      }
+      #menu-close {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        flex: 0 0 auto;
+      }
+      .menu-section {
+        margin-top: 12px;
+      }
+      .menu-section h2 {
+        margin: 0 0 7px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--amber);
+      }
+      .menu-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .menu-grid.three {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+      .overlay-controls {
+        display: none;
+      }
+      .overlay-controls.visible {
+        display: block;
+      }
+      label.opacity {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      label.opacity input {
+        width: 120px;
+      }
+      #map {
+        width: 100%;
+        height: 100%;
+      }
+      #life-layer,
+      #scene-layer,
+      #tram-layer,
+      #label-layer {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #life-layer {
+        z-index: 4;
+      }
+      #scene-layer {
+        z-index: 4;
+      }
+      #tram-layer {
+        z-index: 5;
+      }
+      #label-layer {
+        z-index: 6;
+      }
+      #place-card {
+        display: none;
+        position: fixed;
+        left: 14px;
+        bottom: 48px;
+        z-index: 12;
+        width: min(320px, calc(100vw - 36px));
+        padding: 14px 16px 16px;
+        border: 1px solid #3a4a60;
+        border-radius: 8px;
+        background: rgba(15, 26, 41, 0.94);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      }
+      #place-card.visible {
+        display: block;
+      }
+      #place-card .card-type {
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--amber);
+      }
+      #place-card h2 {
+        margin: 4px 0 8px;
+        font-size: 16px;
+        font-weight: 650;
+      }
+      #place-card p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: #d5dbe4;
+      }
+      #place-card button {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        line-height: 22px;
+      }
+      footer {
+        position: fixed;
+        left: 14px;
+        bottom: 12px;
+        z-index: 10;
+        padding: 5px 8px;
+        border: 1px solid #3a4a60;
+        border-radius: 4px;
+        font-size: 11px;
+        color: var(--muted);
+        background: rgba(15, 26, 41, 0.9);
+        pointer-events: none;
+      }
+      footer a {
+        color: var(--amber);
+        pointer-events: auto;
+      }
+      @media (max-width: 720px) {
+        .menu-grid.three {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <button type="button" id="menu-toggle">Меню</button>
+    <aside id="map-menu">
+      <div class="menu-head">
+        <div>
+          <h1>Білгород-Дністровський</h1>
+          <div class="sub" id="subtitle">Перша ізометрична карта · дані OpenStreetMap</div>
+        </div>
+        <button type="button" id="menu-close" aria-label="Закрити меню">×</button>
+      </div>
+      <section class="menu-section">
+        <h2>Вид</h2>
+        <div class="menu-grid">
+          <button type="button" id="mode-iso" class="active">Ізометрія</button>
+          <button type="button" id="mode-top">Зверху</button>
+        </div>
+      </section>
+      <section class="menu-section">
+        <h2>Епоха</h2>
+        <div class="menu-grid">
+          <button type="button" id="epoch-modern" class="active">Сучасна</button>
+          <button type="button" id="epoch-ottoman">1770–1793</button>
+        </div>
+      </section>
+      <section class="menu-section" id="season-controls">
+        <h2>Сезон</h2>
+        <div class="menu-grid">
+          <button type="button" id="season-summer" class="active">Літо</button>
+          <button type="button" id="season-winter">Зима</button>
+        </div>
+      </section>
+      <section class="menu-section">
+        <h2>На карті</h2>
+        <div class="menu-grid three">
+          <button type="button" id="toggle-tram">Конка</button>
+          <button type="button" id="toggle-life" class="active">Вулиця</button>
+          <button type="button" id="toggle-labels" class="active">Підписи</button>
+        </div>
+      </section>
+      <section class="menu-section overlay-controls" id="overlay-controls">
+        <h2>Накладання</h2>
+        <div class="menu-grid">
+          <button type="button" id="toggle-genplan">Генплан</button>
+          <button type="button" id="toggle-ottoman">1770–1793</button>
+        </div>
+        <label class="opacity">
+          Прозорість
+          <input type="range" id="overlay-opacity" min="0" max="100" value="55" />
+        </label>
+      </section>
+    </aside>
+    <div id="map"></div>
+    <canvas id="life-layer"></canvas>
+    <canvas id="scene-layer"></canvas>
+    <canvas id="tram-layer"></canvas>
+    <canvas id="label-layer"></canvas>
+    <aside id="place-card" hidden>
+      <button type="button" id="place-card-close" aria-label="Закрити">×</button>
+      <div class="card-type" id="place-card-type"></div>
+      <h2 id="place-card-name"></h2>
+      <p id="place-card-note"></p>
+    </aside>
+    <footer>
+      ©
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+        >OpenStreetMap</a
+      >
+      contributors
+    </footer>
+    <script>
+      const viewer = OpenSeadragon({
+        id: "map",
+        prefixUrl: "https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/images/",
+        showNavigator: false,
+        showNavigationControl: false,
+        minZoomLevel: 0.4,
+        maxZoomPixelRatio: 1.5,
+        gestureSettingsMouse: { clickToZoom: false },
+        gestureSettingsTouch: { clickToZoom: false },
+        tileSources: "output/akkerman-modern.dzi?v=facades1",
+      });
+
+      const subtitle = document.getElementById("subtitle");
+      const modeIso = document.getElementById("mode-iso");
+      const modeTop = document.getElementById("mode-top");
+      const overlayControls = document.getElementById("overlay-controls");
+      const toggleGenplan = document.getElementById("toggle-genplan");
+      const toggleOttoman = document.getElementById("toggle-ottoman");
+      const epochModern = document.getElementById("epoch-modern");
+      const epochOttoman = document.getElementById("epoch-ottoman");
+      const seasonControls = document.getElementById("season-controls");
+      const seasonSummer = document.getElementById("season-summer");
+      const seasonWinter = document.getElementById("season-winter");
+      const toggleTram = document.getElementById("toggle-tram");
+      const toggleLife = document.getElementById("toggle-life");
+      const toggleLabels = document.getElementById("toggle-labels");
+      const opacityInput = document.getElementById("overlay-opacity");
+      const mapMenu = document.getElementById("map-menu");
+      const menuToggle = document.getElementById("menu-toggle");
+      const menuClose = document.getElementById("menu-close");
+
+      function setMenuOpen(open) {
+        mapMenu.classList.toggle("collapsed", !open);
+        menuToggle.hidden = open;
+        menuToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+
+      menuToggle.addEventListener("click", function () {
+        setMenuOpen(true);
+      });
+      menuClose.addEventListener("click", function () {
+        setMenuOpen(false);
+      });
+      setMenuOpen(true);
+
+      let mode = "iso";
+      let epoch = "modern";
+      let season = "summer";
+      let overlayKind = null;
+      let tramOn = false;
+      let lifeOn = true;
+      let labelsOn = true;
+      let overlayItem = null;
+      let pendingView = null;
+
+      function setModeButtons() {
+        modeIso.classList.toggle("active", mode === "iso");
+        modeTop.classList.toggle("active", mode === "top");
+        overlayControls.classList.toggle("visible", mode === "top");
+        toggleGenplan.classList.toggle("active", overlayKind === "genplan");
+        toggleOttoman.classList.toggle("active", overlayKind === "ottoman");
+        epochModern.classList.toggle("active", epoch === "modern");
+        epochOttoman.classList.toggle("active", epoch === "ottoman");
+        const modernIso = mode === "iso" && epoch === "modern";
+        seasonControls.style.display = modernIso ? "" : "none";
+        seasonSummer.classList.toggle("active", season === "summer");
+        seasonWinter.classList.toggle("active", season === "winter");
+        toggleTram.style.display = modernIso ? "" : "none";
+        toggleLife.style.display = epoch === "modern" ? "" : "none";
+        toggleTram.classList.toggle("active", tramOn && modernIso);
+        toggleLife.classList.toggle("active", lifeOn && epoch === "modern");
+        toggleLabels.classList.toggle("active", labelsOn);
+        if (window.HorseTram) {
+          HorseTram.setVisible(modernIso);
+          HorseTram.setEnabled(tramOn && modernIso);
+        }
+        if (window.StreetLife) {
+          StreetLife.setMode(mode);
+          StreetLife.setVisible(epoch === "modern");
+          StreetLife.setEnabled(lifeOn && epoch === "modern");
+        }
+        if (window.MapLabels) {
+          MapLabels.setMode(mode);
+          MapLabels.setEpoch(epoch);
+          MapLabels.setVisible(true);
+          MapLabels.setEnabled(labelsOn);
+        }
+        if (window.SceneLife) {
+          SceneLife.setMode(mode);
+          SceneLife.setVisible(epoch === "modern");
+          SceneLife.setEnabled(epoch === "modern");
+        }
+      }
+
+      function clearOverlay() {
+        while (viewer.world.getItemCount() > 1) {
+          viewer.world.removeItem(viewer.world.getItemAt(1));
+        }
+        overlayItem = null;
+      }
+
+      function addOverlay() {
+        clearOverlay();
+        if (mode !== "top" || !overlayKind) return;
+        const url =
+          overlayKind === "ottoman"
+            ? epoch === "ottoman"
+              ? "output/kauffer-scan.png?v=kauffer4"
+              : "output/ottoman-overlay.png?v=ottoman15"
+            : "output/genplan-overlay.png?v=scene1";
+        viewer.addTiledImage({
+          tileSource: { type: "image", url: url },
+          x: 0,
+          y: 0,
+          width: 1,
+          opacity: Number(opacityInput.value) / 100,
+          success: function (event) {
+            overlayItem = event.item;
+          },
+        });
+      }
+
+      function currentSubtitle() {
+        if (epoch === "ottoman" && mode === "top") {
+          return "Вид зверху · реконструкція 1770–1793";
+        }
+        if (epoch === "ottoman") {
+          return "Ізометрія · реконструкція 1770–1793 за листом Кауффера";
+        }
+        if (mode === "top") {
+          return "Вид зверху · звірка з генеральним планом";
+        }
+        if (season === "winter") {
+          return "Зимова ізометрична карта · дані OpenStreetMap";
+        }
+        return "Перша ізометрична карта · дані OpenStreetMap";
+      }
+
+      function openMode(nextMode) {
+        hidePlaceCard();
+        mode = nextMode;
+        clearOverlay();
+        subtitle.textContent = currentSubtitle();
+        setModeButtons();
+        if (mode === "top") {
+          const topUrl =
+            epoch === "ottoman"
+              ? "output/akkerman-ottoman-topdown.png?v=kauffer4"
+              : "output/akkerman-topdown.png?v=ottoman15";
+          viewer.open({ type: "image", url: topUrl });
+        } else if (epoch === "ottoman") {
+          viewer.open("output/akkerman-ottoman.dzi?v=kauffer4");
+        } else {
+          const modernUrl =
+            season === "winter"
+              ? "output/akkerman-modern-winter.dzi?v=winter2"
+              : "output/akkerman-modern.dzi?v=facades1";
+          viewer.open(modernUrl);
+        }
+      }
+
+      function rememberView() {
+        if (viewer.viewport) {
+          pendingView = {
+            center: viewer.viewport.getCenter(true),
+            zoom: viewer.viewport.getZoom(true),
+          };
+        }
+      }
+
+      function openEpoch(nextEpoch) {
+        rememberView();
+        epoch = nextEpoch;
+        hidePlaceCard();
+        openMode(mode);
+      }
+
+      function openSeason(nextSeason) {
+        if (season === nextSeason) return;
+        rememberView();
+        season = nextSeason;
+        hidePlaceCard();
+        openMode(mode);
+      }
+
+      viewer.addHandler("open", function () {
+        if (pendingView) {
+          viewer.viewport.zoomTo(pendingView.zoom, null, true);
+          viewer.viewport.panTo(pendingView.center, true);
+          pendingView = null;
+        }
+        addOverlay();
+      });
+
+      modeIso.addEventListener("click", function () {
+        openMode("iso");
+      });
+      modeTop.addEventListener("click", function () {
+        openMode("top");
+      });
+      epochModern.addEventListener("click", function () {
+        openEpoch("modern");
+      });
+      epochOttoman.addEventListener("click", function () {
+        openEpoch("ottoman");
+      });
+      seasonSummer.addEventListener("click", function () {
+        openSeason("summer");
+      });
+      seasonWinter.addEventListener("click", function () {
+        openSeason("winter");
+      });
+      toggleGenplan.addEventListener("click", function () {
+        overlayKind = overlayKind === "genplan" ? null : "genplan";
+        setModeButtons();
+        if (overlayKind) addOverlay();
+        else clearOverlay();
+      });
+      toggleOttoman.addEventListener("click", function () {
+        overlayKind = overlayKind === "ottoman" ? null : "ottoman";
+        setModeButtons();
+        if (overlayKind) addOverlay();
+        else clearOverlay();
+      });
+      opacityInput.addEventListener("input", function () {
+        if (overlayItem) overlayItem.setOpacity(Number(opacityInput.value) / 100);
+      });
+      toggleTram.addEventListener("click", function () {
+        tramOn = !tramOn;
+        setModeButtons();
+      });
+      toggleLife.addEventListener("click", function () {
+        lifeOn = !lifeOn;
+        setModeButtons();
+      });
+      toggleLabels.addEventListener("click", function () {
+        labelsOn = !labelsOn;
+        setModeButtons();
+      });
+
+      const placeCard = document.getElementById("place-card");
+      const placeCardType = document.getElementById("place-card-type");
+      const placeCardName = document.getElementById("place-card-name");
+      const placeCardNote = document.getElementById("place-card-note");
+      const placeCardClose = document.getElementById("place-card-close");
+      let placeHints = { types: {}, places: {} };
+      let openPlaceName = null;
+
+      function hidePlaceCard() {
+        openPlaceName = null;
+        placeCard.classList.remove("visible");
+        placeCard.hidden = true;
+      }
+
+      function showPlaceCard(place) {
+        const hint = placeHints.places[place.n] || {};
+        const typeLabel = hint.type || placeHints.types[place.k] || "місце";
+        placeCardType.textContent = typeLabel;
+        placeCardName.textContent = place.n;
+        placeCardNote.textContent = hint.note || place.n + " — " + typeLabel + ".";
+        placeCard.hidden = false;
+        placeCard.classList.add("visible");
+        openPlaceName = place.n;
+      }
+
+      placeCardClose.addEventListener("click", function (event) {
+        event.stopPropagation();
+        hidePlaceCard();
+      });
+      placeCard.addEventListener("click", function (event) {
+        event.stopPropagation();
+      });
+
+      viewer.addHandler("canvas-click", function (event) {
+        if (!event.quick || epoch !== "modern") {
+          hidePlaceCard();
+          return;
+        }
+        const place = window.MapLabels && MapLabels.hitPlace(event.position.x, event.position.y);
+        if (!place) {
+          hidePlaceCard();
+          return;
+        }
+        if (openPlaceName === place.n) {
+          hidePlaceCard();
+          return;
+        }
+        showPlaceCard(place);
+      });
+
+      fetch("data/place-hints.json?v=facades1")
+        .then(function (res) {
+          if (!res.ok) throw new Error("place hints missing");
+          return res.json();
+        })
+        .then(function (payload) {
+          placeHints = payload || placeHints;
+        })
+        .catch(function (err) {
+          console.warn(err);
+        });
+
+      Promise.all([
+        HorseTram.init(viewer, document.getElementById("tram-layer")),
+        StreetLife.init(viewer, document.getElementById("life-layer")),
+        SceneLife.init(viewer, document.getElementById("scene-layer")),
+        MapLabels.init(viewer, document.getElementById("label-layer")),
+      ]).then(function () {
+        setModeButtons();
+      });
+    </script>
+  </body>
+</html>
